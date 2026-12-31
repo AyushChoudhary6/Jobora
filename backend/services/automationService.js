@@ -974,7 +974,11 @@ export async function resumeAutofillAfterCaptcha(runId, jobIndex) {
     
     // Video capture on error
     let videoRef = null;
-    try { videoRef = page.video(); } catch {}
+    try {
+      videoRef = page.video();
+    } catch (videoError) {
+      console.warn('[Automation] Failed to access video recording:', videoError.message);
+    }
     if (videoRef) {
       try {
         const actualPath = await videoRef.path();

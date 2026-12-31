@@ -32,7 +32,7 @@ export function SettingsProvider({ children }) {
         const parsed = JSON.parse(stored);
         return { ...defaultSettings, ...parsed, notifications: { ...defaultSettings.notifications, ...parsed.notifications } };
       }
-    } catch (e) { /* ignore */ }
+    } catch { /* Ignore invalid saved settings. */ }
     return defaultSettings;
   });
 

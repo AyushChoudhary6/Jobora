@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { 
   X, UploadCloud, FileText, Sparkles, Loader2, 
   CheckCircle, AlertCircle, Target, BarChart, ChevronRight,
@@ -14,7 +14,7 @@ const CircularScore = ({ score, label, colorClass, strokeColor }) => (
     <div className="relative w-24 h-24 flex items-center justify-center">
       <svg className="w-full h-full transform -rotate-90">
         <circle cx="48" cy="48" r="40" stroke="currentColor" strokeWidth="8" fill="transparent" className="text-gray-800" />
-        <motion.circle 
+        <Motion.circle
           cx="48" cy="48" r="40" stroke="currentColor" strokeWidth="8" fill="transparent" 
           strokeDasharray="251.2"
           initial={{ strokeDashoffset: 251.2 }}
@@ -122,7 +122,7 @@ const ResumeAnalysisModal = ({ isOpen, onClose, user, autoAnalyze = false }) => 
   return (
     <AnimatePresence>
       <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-        <motion.div 
+        <Motion.div
           initial={{ opacity: 0, scale: 0.95, y: 20 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.95, y: 20 }}
@@ -149,7 +149,7 @@ const ResumeAnalysisModal = ({ isOpen, onClose, user, autoAnalyze = false }) => 
             
             {/* STEP 1: IDLE / UPLOAD */}
             {step === 'idle' && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
+              <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
                 <div className="text-center space-y-2">
                   <h3 className="text-lg font-medium text-gray-200">Upload your resume for AI review</h3>
                   <p className="text-sm text-gray-400">We support PDF, DOCX (Max 10MB)</p>
@@ -195,12 +195,12 @@ const ResumeAnalysisModal = ({ isOpen, onClose, user, autoAnalyze = false }) => 
                   <Sparkles size={18} />
                   {hasStoredResume && !file ? 'Analyze Saved Resume' : 'Start Analysis'}
                 </button>
-              </motion.div>
+              </Motion.div>
             )}
 
             {/* STEP 2: LOADING */}
             {step === 'loading' && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center py-12 space-y-6 min-h-[300px]">
+              <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col items-center justify-center py-12 space-y-6 min-h-[300px]">
                 <div className="relative">
                   <div className="w-20 h-20 border-4 border-gray-800 rounded-full"></div>
                   <div className="w-20 h-20 border-4 border-indigo-500 rounded-full border-t-transparent animate-spin absolute top-0 left-0"></div>
@@ -211,21 +211,21 @@ const ResumeAnalysisModal = ({ isOpen, onClose, user, autoAnalyze = false }) => 
                 <div className="text-center space-y-2 h-16">
                   <h3 className="text-lg font-medium text-indigo-100">AI is working its magic</h3>
                   <AnimatePresence mode="wait">
-                    <motion.p 
+                    <Motion.p
                       key={loadingMsgIdx}
                       initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }}
                       className="text-sm text-indigo-300/70"
                     >
                       {loadingMessages[loadingMsgIdx]}
-                    </motion.p>
+                    </Motion.p>
                   </AnimatePresence>
                 </div>
-              </motion.div>
+              </Motion.div>
             )}
 
             {/* STEP 3: RESULTS (PREMIUM CSS DASHBOARD) */}
             {step === 'results' && analysisData && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="h-full flex flex-col gap-6">
+              <Motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="h-full flex flex-col gap-6">
                 
                 {/* Summary Banner */}
                 <div className="p-5 bg-gradient-to-r from-indigo-900/40 to-blue-900/20 border border-indigo-500/30 rounded-xl flex items-start gap-4">
@@ -361,11 +361,11 @@ const ResumeAnalysisModal = ({ isOpen, onClose, user, autoAnalyze = false }) => 
                   <span className="text-xs font-bold uppercase tracking-wider px-3 py-1 bg-gray-800 text-gray-400 rounded-full border border-gray-600">Coming Soon</span>
                 </div>
 
-              </motion.div>
+              </Motion.div>
             )}
 
           </div>
-        </motion.div>
+        </Motion.div>
       </div>
     </AnimatePresence>
   );

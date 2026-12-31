@@ -81,7 +81,7 @@ export async function syncUser(req, res) {
             user: user.toObject(),
           });
         }
-      } catch (retryErr) {
+      } catch {
         // Fall through to error response
       }
     }

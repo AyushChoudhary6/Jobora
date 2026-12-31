@@ -17,7 +17,7 @@ import {
   PenTool,
   Package
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import ShapeBlur from '../Landing/ShapeBlur';
 import ResumeAnalysisModal from './ResumeAnalysisModal';
 import { useAuth } from '../../contexts/AuthContext';
@@ -69,7 +69,7 @@ const DashboardLayout = ({ children, currentPage, pageTitle, pageSubtitle }) => 
         {/* Mobile Sidebar Overlay */}
         <AnimatePresence>
           {isSidebarOpen && (
-            <motion.div 
+            <Motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}

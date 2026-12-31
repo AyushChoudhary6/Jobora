@@ -178,3 +178,22 @@ Keep the port-forward running, reload the frontend, and retry. The frontend can 
 **Cause:** The backend runs with `NODE_ENV=production`, which enables the server's frontend static-file fallback, but its backend-only image does not include the frontend's `dist` directory at `/dist`.
 
 **Resolution:** Keep the frontend served by its separate frontend container in Kubernetes, and make static serving/catch-all fallback opt-in for deployments that include the frontend build. Alternatively, include the frontend build at the path expected by the backend. This missing-file error is separate from the MongoDB buffering timeout that caused the profile API failures.
+
+## Jenkins pipeline lint failure
+
+**Symptom:** Jenkins successfully checked out the repository and completed the root `npm ci`, but the `Frontend checks` stage failed at `npm run lint`. The backend, Terraform, Docker, and Trivy stages were skipped because of that failure.
+
+**Cause:** The root lint script runs `eslint .`, so it checks both the browser frontend and Node backend. The flat ESLint config originally applied browser globals to every JavaScript file. This caused false `no-undef` errors for Node globals such as `process`, `Buffer`, and `global`, and for `__dirname` in the Vite config. Playwright services also contain callbacks executed in a browser page (`page.evaluate`) that legitimately use browser globals such as `document`, `window`, and `CSS`.
+
+The initial run also reported unused variables/parameters, an unnecessary escape in a regular expression, and empty `catch` blocks. The latest React Hooks recommended preset additionally enabled React Compiler diagnostics (for example, state updates in effects, render purity, and components declared during render); this app is not configured to use the React Compiler.
+
+**Resolution:**
+
+- Scope browser globals to `src/**` and Node globals to `backend/**` and `vite.config.js`. Add both Node and browser globals only to the backend Playwright service files that evaluate code in a browser page.
+- Replace the Vite config's ESM-incompatible `__dirname` alias with a URL-based path using `import.meta.url`.
+- Remove genuinely unused variables and dead helper code, preserve request behavior when omitting unused values, and report failures when closing Playwright browsers or accessing optional video recordings.
+- Keep ESLint's core recommended checks, React Rules of Hooks, and exhaustive-dependency checks. Configure exhaustive-dependency and Fast Refresh findings as warnings; do not enable the React Compiler-specific rule set unless the project adopts that compiler.
+
+**Verification:** `npm run lint` now exits successfully with 0 errors and 9 warnings. `npm run build`, `node --check backend/server.js`, and `git diff --check` also pass. The frontend build still reports a non-blocking large-bundle warning. The npm audit and install-script messages printed during `npm ci` were not the cause of the lint failure and should be reviewed separately; do not apply `npm audit fix --force` without reviewing its dependency changes.
+
+**Jenkins follow-up:** The Pipeline job checks out from Git, so commit and push these changes before rebuilding. The later Terraform, Docker, and Trivy stages were not reached in the failing run and need to be verified by rerunning the Jenkins job.

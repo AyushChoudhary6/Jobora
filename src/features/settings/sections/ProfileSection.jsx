@@ -275,11 +275,11 @@ export default function ProfileSection() {
 
   const currentData = isEditing ? editForm : profile;
 
-  const InputField = ({ icon: Icon, label, name, type = 'text', placeholder, error }) => (
+  const InputField = ({ icon: _Icon, label, name, type = 'text', placeholder, error }) => (
     <div>
       <label className="block text-xs text-gray-500 mb-1.5 font-[font1] uppercase tracking-wider">{label}</label>
       <div className="relative">
-        <Icon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
+        <_Icon size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" />
         <input
           type={type}
           value={currentData[name] || ''}

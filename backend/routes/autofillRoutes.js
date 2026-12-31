@@ -254,7 +254,7 @@ router.put('/:id', async (req, res) => {
 // 8. POST Regenerate Application Answer or Cover Letter
 router.post('/:id/regenerate', async (req, res) => {
   try {
-    const { type, questionIndex, fieldKey } = req.body;
+    const { type, fieldKey } = req.body;
     const app = await PreparedApplication.findById(req.params.id);
     if (!app) return res.status(404).json({ message: 'Application not found.' });
 

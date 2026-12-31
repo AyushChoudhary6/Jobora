@@ -112,7 +112,11 @@ export async function detectFormFields(jobUrl) {
   } catch (error) {
     console.warn('[Playwright Form Detector] Failed to launch/navigate, falling back to templates.', error.message);
     if (browser) {
-      try { await browser.close(); } catch (_) {}
+      try {
+        await browser.close();
+      } catch (closeError) {
+        console.warn('[Playwright Form Detector] Failed to close browser:', closeError.message);
+      }
     }
     return getFallback();
   }

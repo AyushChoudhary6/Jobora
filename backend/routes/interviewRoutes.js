@@ -44,7 +44,11 @@ router.get('/:id', async (req, res) => {
     const payload = interview.toObject();
     if (payload.status !== 'completed') {
       delete payload.finalReport;
-      payload.answers = payload.answers.map(({ evaluation, ...rest }) => rest);
+      payload.answers = payload.answers.map(answer => {
+        const visibleAnswer = { ...answer };
+        delete visibleAnswer.evaluation;
+        return visibleAnswer;
+      });
     }
     res.json(payload);
   } catch (error) {

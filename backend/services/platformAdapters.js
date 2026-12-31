@@ -4,10 +4,8 @@
  * Adapters implement: detect, getFormFields, fillField, uploadResume, getSubmitSelector, validate.
  */
 
-import { classifyField, resolveValue } from './formMappingEngine.js';
-
 // ─── Helper: Human-like typing delay ────────────────────────────────
-async function humanType(page, selector, text, options = {}) {
+async function humanType(page, selector, text) {
   const el = await page.$(selector);
   if (!el) return false;
   await el.click();
@@ -15,14 +13,6 @@ async function humanType(page, selector, text, options = {}) {
   await el.fill('');
   await el.type(text, { delay: 30 + Math.random() * 50 });
   return true;
-}
-
-async function safeClick(page, selector, timeout = 3000) {
-  try {
-    await page.waitForSelector(selector, { timeout });
-    await page.click(selector);
-    return true;
-  } catch { return false; }
 }
 
 // ═════════════════════════════════════════════════════════════════════
@@ -153,7 +143,7 @@ const LeverAdapter = {
     return 'button[type="submit"], .postings-btn-submit, [data-qa="btn-submit"]';
   },
 
-  async validate(page) {
+  async validate(_page) {
     const issues = [];
     return { valid: true, issues };
   }
@@ -208,7 +198,7 @@ const WellfoundAdapter = {
     return 'button[type="submit"], [data-test="apply-button"]';
   },
 
-  async validate(page) {
+  async validate(_page) {
     return { valid: true, issues: [] };
   }
 };
@@ -262,7 +252,7 @@ const YCJobsAdapter = {
     return 'button[type="submit"]';
   },
 
-  async validate(page) {
+  async validate(_page) {
     return { valid: true, issues: [] };
   }
 };
@@ -331,7 +321,7 @@ const GenericAdapter = {
     return 'button[type="submit"], input[type="submit"], [class*="submit"]';
   },
 
-  async validate(page) {
+  async validate(_page) {
     return { valid: true, issues: [] };
   }
 };

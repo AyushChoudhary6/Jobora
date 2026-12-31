@@ -189,10 +189,7 @@ function ProjectCard({ feature, onClick, prefersReducedMotion }) {
   const imageRef = useRef(null);
   const overlayRef = useRef(null);
   const containerRef = useRef(null);
-  const [isHovered, setIsHovered] = useState(false);
-
   const handleMouseEnter = () => {
-    setIsHovered(true);
     if (prefersReducedMotion) return;
     gsap.to(imageRef.current, {
       scale: 1.05,
@@ -212,7 +209,6 @@ function ProjectCard({ feature, onClick, prefersReducedMotion }) {
   };
 
   const handleMouseLeave = () => {
-    setIsHovered(false);
     if (prefersReducedMotion) return;
     gsap.to(imageRef.current, {
       scale: 1,

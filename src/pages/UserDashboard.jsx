@@ -30,7 +30,7 @@ const UserDashboard = () => {
   const [isAddTaskModalOpen, setIsAddTaskModalOpen] = useState(false);
 
   // Search and Filter states
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('Active');
   const [isFilterDropdownOpen, setIsFilterDropdownOpen] = useState(false);
 
@@ -40,7 +40,6 @@ const UserDashboard = () => {
   const [recommendations, setRecommendations] = useState([]);
   const [automationRuns, setAutomationRuns] = useState([]);
   const [atsScore, setAtsScore] = useState(null);
-  const [defaultResumeName, setDefaultResumeName] = useState('No resume uploaded');
 
   // Form State for Profile Creation
   const [profileForm, setProfileForm] = useState({
@@ -151,7 +150,6 @@ const UserDashboard = () => {
             const defaultResume = resumes.find(r => r.isDefault) || resumes[0];
             if (defaultResume) {
               setAtsScore(defaultResume.atsScore);
-              setDefaultResumeName(defaultResume.name);
             }
           } else {
             // Fallback to old key if scoped doesn't exist yet
@@ -161,7 +159,6 @@ const UserDashboard = () => {
               const defaultResume = resumes.find(r => r.isDefault) || resumes[0];
               if (defaultResume) {
                 setAtsScore(defaultResume.atsScore);
-                setDefaultResumeName(defaultResume.name);
                 localStorage.setItem(`jobora-resumes_${dbUser.email}`, oldStored);
               }
             }
@@ -311,16 +308,6 @@ const UserDashboard = () => {
         await axiosInstance.delete(`/api/applications/${id}`);
       } catch (err) {
         console.error("Failed to delete application on backend:", err);
-      }
-    }
-  };
-
-  const deleteEvent = (id) => {
-    if (window.confirm("Remove this reminder?")) {
-      const filtered = events.filter(e => e.id !== id);
-      setEvents(filtered);
-      if (dbUser?.email) {
-        localStorage.setItem(`events_${dbUser.email}`, JSON.stringify(filtered));
       }
     }
   };

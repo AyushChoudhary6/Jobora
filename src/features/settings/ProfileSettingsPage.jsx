@@ -1,5 +1,4 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import {
   User, Settings, Palette, CreditCard, Bell, Shield, FileText, BarChart3
 } from 'lucide-react';
@@ -38,7 +37,6 @@ const SECTION_COMPONENTS = {
 };
 
 export default function ProfileSettingsPage() {
-  const navigate = useNavigate();
   const { dbUser, loading } = useAuth();
   const [activeTab, setActiveTab] = useState('profile');
   const sidebarRef = useRef(null);

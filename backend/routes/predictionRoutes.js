@@ -41,7 +41,7 @@ router.post('/:email/predict', async (req, res) => {
     const predictionResult = await generateSuccessPrediction(candidateProfile, resumeData, job);
 
     // Store/Update in MongoDB
-    const updatedRecord = await SuccessPrediction.findOneAndUpdate(
+    await SuccessPrediction.findOneAndUpdate(
       { userEmail: email, jobId: job.jobId },
       {
         $set: {

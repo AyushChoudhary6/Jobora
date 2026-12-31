@@ -138,7 +138,8 @@ app.post('/api/users/profile', verifyFirebaseToken, upload.single('resume'), asy
     }
 
     const firebaseUid = req.user.uid;
-    const { password, ...userData } = req.body;
+    const userData = { ...req.body };
+    delete userData.password;
     if (resumeUrl) {
       userData.resume = resumeUrl;
     }
@@ -295,7 +296,7 @@ app.post('/api/resume/analyze', upload.single('resume'), async (req, res) => {
     const hasEducation = lowerText.includes('education') || lowerText.includes('university') || lowerText.includes('degree');
     const hasProjects = lowerText.includes('project');
 
-    const metricsCount = (text.match(/\d+[%kK\+]/g) || []).length;
+    const metricsCount = (text.match(/\d+[%kK+]/g) || []).length;
 
     const techScore = Math.min(100, 40 + (foundTech.length * 6));
     const expScore = hasExperience ? Math.min(100, 60 + (metricsCount * 12)) : 30;
@@ -401,7 +402,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 
 // ─── Global Error Handler ────────────────────────────────────────
-app.use((err, req, res, next) => {
+app.use((err, req, res, _next) => {
   console.error('[Global Error]', err.stack || err.message);
   if (err.name === 'CastError') {
     return res.status(400).json({ message: `Invalid resource identifier: ${err.value}` });
