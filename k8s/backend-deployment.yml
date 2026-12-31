@@ -1,0 +1,57 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: jobora
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      containers:
+        - name: backend
+          image: jobora-backend:dev
+          imagePullPolicy: Never
+          ports:
+            - name: http
+              containerPort: 5000
+          env:
+            - name: PORT
+              value: "5000"
+            - name: CORS_ORIGIN
+              value: "http://localhost:8080"
+            - name: FIREBASE_SERVICE_ACCOUNT_PATH
+              value: "/app/secrets/firebase-admin.json"
+            - name: MONGO_URI
+              valueFrom:
+                secretKeyRef:
+                  name: jobora-backend-env
+                  key: MONGO_URI
+          envFrom:
+            - secretRef:
+                name: jobora-backend-env
+          volumeMounts:
+            - name: firebase-admin
+              mountPath: /app/secrets
+              readOnly: true
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 20
+      volumes:
+        - name: firebase-admin
+          secret:
+            secretName: firebase-admin

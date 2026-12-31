@@ -1,0 +1,180 @@
+![alt text](image.png)# Docker troubleshooting log
+
+This file records the Docker and runtime errors encountered while building and running Jobora. Never put real credentials, private keys, or service-account JSON contents in this document.
+
+## Frontend build and runtime
+
+### Vite requires a newer Node.js version
+
+**Error:** Vite reported that Node.js 18 was unsupported.
+
+**Cause:** The Docker build stage used `node:18-alpine`. The host's Node version does not affect the Node version inside the image.
+
+**Resolution:** Use Node 20.19+ or 22.12+ for Vite 7. The frontend Dockerfile now builds with Node 24.
+
+### Tailwind native binding could not be found
+
+**Error:** `Cannot find native binding` from `@tailwindcss/oxide`.
+
+**Cause:** The frontend dependencies were installed in the Node 18 build container, and the platform-specific optional native dependency was unavailable.
+
+**Resolution:** Install dependencies in the Linux build stage using the supported Node version and the lockfile (`npm ci`). If this returns, check that optional dependencies are present in `package-lock.json` and rebuild the image.
+
+### Docker could not find `/app/build`
+
+**Error:** `COPY --from=build /app/build ...` reported that `/app/build` did not exist.
+
+**Cause:** Vite writes its production output to `dist` by default.
+
+**Resolution:** Copy `/app/dist` from the build stage.
+
+### Docker tried to pull `build:latest`
+
+**Error:** `failed to resolve source metadata for docker.io/library/build:latest`.
+
+**Cause:** The stage was named `builder`, but the production stage used `COPY --from=build`.
+
+**Resolution:** Make the source name match the stage alias, for example `COPY --from=builder /app/dist ...`.
+
+### `.npm: not found` in the install step
+
+**Error:** `/bin/sh: .npm: not found`.
+
+**Cause:** `.npm` was parsed as a command because it was outside the cache mount path.
+
+**Resolution:** Use `RUN npm ci`, or the valid BuildKit form `RUN --mount=type=cache,target=/root/.npm npm ci`.
+
+### Firebase reports `auth/invalid-api-key`
+
+**Error:** The browser console reported `auth/invalid-api-key`, and Firebase config values appeared as `undefined`.
+
+**Cause:** Vite did not receive the Firebase Web App configuration during the production build. The `.env.production` file must use `VITE_`-prefixed variable names and standard `KEY=value` syntax. Also, `.dockerignore` must not exclude the file: keep any explanatory comment on its own line before `!.env.production`.
+
+**Resolution:** Set the `VITE_FIREBASE_*` values from Firebase Console's **Web App** configuration, ensure `.env.production` is included in the Docker build context, then rebuild the image. Vite embeds these values at build time; changing them requires a new build. Do not use the Firebase Admin service-account JSON as browser configuration.
+
+### Wrong page or port when running the frontend
+
+**Cause:** The production image serves the static frontend with Nginx on container port 80. Mapping host port 3000 to container port 3000 does not reach Nginx; port 3000 may also be occupied by another app such as Grafana.
+
+**Resolution:** Run the frontend with `docker run --rm -p 8080:80 jobora` and open `http://localhost:8080`.
+
+### Nginx returned `304` or a Chrome DevTools `404`
+
+**Meaning:** `304 Not Modified` is a normal cached response. A `404` for `/.well-known/appspecific/com.chrome.devtools.json` is a harmless Chrome DevTools probe and does not indicate that the frontend build failed.
+
+## Backend build and runtime
+
+### Image name typo
+
+**Error:** Docker could not find `jobora-backen`.
+
+**Cause:** The image name was misspelled.
+
+**Resolution:** Use the exact image tag, `jobora-backend`.
+
+### Host port was already allocated
+
+**Error:** Docker reported that host ports 5000 or 5001 were already in use.
+
+**Cause:** Another process or container had already published that host port.
+
+**Resolution:** Check running containers with `docker ps`, stop only a container you recognize, or choose another unused host port. The mapping is `HOST_PORT:CONTAINER_PORT`; the backend listens on container port 5000.
+
+### Backend image was actually running Nginx
+
+**Symptom:** `docker ps` showed an Nginx entrypoint for the `jobora-backend` image.
+
+**Cause:** The backend tag pointed at the wrong image. The earlier backend Dockerfile also expected a build script and `dist/index.js`, but `backend/package.json` starts the plain JavaScript server with `node server.js` and has no build script.
+
+**Resolution:** Build from the backend directory using a Node runtime Dockerfile that installs backend dependencies, exposes port 5000, and starts `node server.js`. For example:
+
+```dockerfile
+FROM node:22-alpine
+WORKDIR /app
+ENV NODE_ENV=production
+COPY package*.json ./
+RUN npm ci --omit=dev
+COPY . .
+EXPOSE 5000
+CMD ["node", "server.js"]
+```
+
+Build it from the repository root with `docker build -t jobora-backend ./backend`.
+
+### Backend container exited because Playwright was missing
+
+**Error:** `ERR_MODULE_NOT_FOUND: Cannot find package 'playwright'`.
+
+**Cause:** The backend imports Playwright, but its dependencies are installed from `backend/package.json`; a dependency in the frontend's root package does not satisfy the backend.
+
+**Resolution:** Add Playwright as a backend runtime dependency (`cd backend && npm install --save playwright`), then rebuild the backend image. Playwright automation also requires compatible browser binaries and OS libraries; if browser launch fails, use a supported Debian-based or official Playwright image with a matching Playwright version. Alpine may not support the required browser runtime.
+
+### Backend environment and credentials
+
+**Important:** Dummy MongoDB or Firebase Admin credentials cannot authenticate. The backend needs a reachable `MONGO_URI` and a real Firebase Admin service account. The Admin JSON is a server-only private credential: mount it read-only and set `FIREBASE_SERVICE_ACCOUNT_PATH`; never put it in `VITE_` variables or commit it.
+
+Set `CORS_ORIGIN` to the frontend origin (for local Docker, `http://localhost:8080`). The backend's default Mongo URI points to `127.0.0.1`, which inside a container means the backend container itself. Use a database URI reachable from the container (for a MongoDB service on the Mac, typically `mongodb://host.docker.internal:27017/jobtracker`).
+
+The environment file must be the file named by `--env-file`. A file named `backend/nackend.env` is not the same as `backend.env`; use the correct path or rename it. Keep real credentials out of Git.
+
+### `curl` could not connect to port 5001
+
+**Cause:** The backend container had exited, so Docker was no longer listening on the published port. In the observed case, the container log showed the missing Playwright package.
+
+**Resolution:** Check `docker ps -a` and `docker logs <container>`, fix the startup error, rebuild, and confirm the container is `Up`. The backend root health route should return `JobTracker API is running...`; the frontend UI is at `http://localhost:8080`.
+
+### Zsh displayed a `quote>` prompt
+
+**Cause:** The shell was waiting for a closing quote, usually due to an incomplete pasted command.
+
+**Resolution:** Press Ctrl+C to cancel the incomplete input, then enter each command separately.
+
+## Security follow-up
+
+An ImageKit private key was found hard-coded as a fallback in the backend source. Rotate that key, remove the hard-coded value, and provide the replacement through a server-side environment variable. Add service-account JSON files to `.gitignore` and `.dockerignore`; never include their contents in logs or documentation.
+
+## Docker Compose setup verification
+
+No Docker Compose configuration or image-build errors occurred while creating the Compose setup. `docker compose config -q` and `docker compose build` both completed successfully.
+
+The frontend build emitted a non-blocking Vite warning that its minified JavaScript bundle exceeds 500 kB. The build still completed; code-splitting can be considered separately if bundle-size optimization is needed.
+
+The Compose stack was not started during validation. Runtime startup still depends on the Firebase Admin service-account file being present, valid backend integration credentials where needed, and the published host ports being available.
+
+## Kubernetes backend CrashLoopBackOff from secret mount path
+
+**Symptom:** The backend pod entered `CrashLoopBackOff`, while the frontend pod was healthy. Kubernetes events reported a container startup failure while mounting the automatic service-account volume under `/var/run/secrets/kubernetes.io/serviceaccount`, with a read-only filesystem error. The Node backend had not started yet.
+
+**Cause:** The Firebase Admin Secret was mounted at `/run/secrets`. In the Node container, `/var/run` resolves to `/run`, so this path overlapped with the mount location Kubernetes uses for the service-account token.
+
+**Resolution:** Mount the Firebase Secret outside `/run`, at `/app/secrets`, and update `FIREBASE_SERVICE_ACCOUNT_PATH` to `/app/secrets/firebase-admin.json` in `k8s/backend-deployment.yml`. Apply the Deployment and wait for its rollout:
+
+```bash
+kubectl -n jobora apply -f k8s/backend-deployment.yml
+kubectl -n jobora rollout status deployment/backend
+```
+
+**Verification:** The backend and frontend pods reached `1/1 Running`. Backend logs confirmed Firebase Admin initialized and MongoDB connected successfully.
+
+## Profile API errors caused by requests reaching the wrong backend
+
+**Symptom:** The browser showed `POST /api/auth/sync 500` and `POST /api/users/profile 400`, even though the Kubernetes backend pod was healthy.
+
+**Cause:** The frontend sent API calls to `http://localhost:5001`. Docker showed that host port 5001 belonged to a standalone `jobora-backend` container, not the Kubernetes Service. That container's logs showed MongoDB connection refused at `192.168.65.254:27017`; Mongoose operations then timed out while trying to sync or save the profile. The Kubernetes backend was separately verified as connected to MongoDB.
+
+**Resolution when using the Kubernetes backend:** Stop the standalone Docker container that occupies port 5001, then forward that port to the Kubernetes backend Service:
+
+```bash
+docker stop jobora-backend
+kubectl -n jobora port-forward svc/backend 5001:5000
+```
+
+Keep the port-forward running, reload the frontend, and retry. The frontend can continue using `http://localhost:5001` while that forwarding is active. Verify with `kubectl -n jobora logs deployment/backend --tail=50`.
+
+### Backend log: `/dist/index.html` not found
+
+**Symptom:** The standalone backend container logged `ENOENT: no such file or directory, stat '/dist/index.html'`.
+
+**Cause:** The backend runs with `NODE_ENV=production`, which enables the server's frontend static-file fallback, but its backend-only image does not include the frontend's `dist` directory at `/dist`.
+
+**Resolution:** Keep the frontend served by its separate frontend container in Kubernetes, and make static serving/catch-all fallback opt-in for deployments that include the frontend build. Alternatively, include the frontend build at the path expected by the backend. This missing-file error is separate from the MongoDB buffering timeout that caused the profile API failures.
