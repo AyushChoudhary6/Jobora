@@ -1,4 +1,6 @@
-![alt text](image.png)# Docker troubleshooting log
+![Jobora profile setup and browser console errors](image.png)
+
+# Docker troubleshooting log
 
 This file records the Docker and runtime errors encountered while building and running Jobora. Never put real credentials, private keys, or service-account JSON contents in this document.
 
@@ -196,4 +198,18 @@ The initial run also reported unused variables/parameters, an unnecessary escape
 
 **Verification:** `npm run lint` now exits successfully with 0 errors and 9 warnings. `npm run build`, `node --check backend/server.js`, and `git diff --check` also pass. The frontend build still reports a non-blocking large-bundle warning. The npm audit and install-script messages printed during `npm ci` were not the cause of the lint failure and should be reviewed separately; do not apply `npm audit fix --force` without reviewing its dependency changes.
 
-**Jenkins follow-up:** The Pipeline job checks out from Git, so commit and push these changes before rebuilding. The later Terraform, Docker, and Trivy stages were not reached in the failing run and need to be verified by rerunning the Jenkins job.
+### Jenkins rerun blocked by Trivy findings in the frontend base image
+
+**Symptom:** After the lint fix, Jenkins passed frontend checks, backend dependency installation and syntax check, Terraform formatting/initialization/validation, and both Docker image builds. The pipeline then failed on `trivy image --exit-code 1 --severity HIGH,CRITICAL jobora-frontend:ci`.
+
+**Cause:** Trivy found 9 HIGH and 0 CRITICAL vulnerabilities in Alpine 3.24.4's BusyBox packages in the frontend's `nginx:stable-alpine` production image. The report lists patched BusyBox versions (`1.37.0-r32` through `1.37.0-r35`), while the scanned base image had `1.37.0-r31`. Since the frontend scan exited nonzero, Jenkins stopped before scanning the backend image. These findings are in the image's operating-system packages, not the frontend npm dependencies.
+
+**Resolution:**
+
+- Rebuild using `docker build --pull` so Docker fetches the current `nginx:stable-alpine` base instead of reusing the cached image. Add `--pull` to both Docker build commands in `Jenkinsfile`, then rerun the pipeline.
+- If the refreshed Nginx base still contains the vulnerable BusyBox version, update the production image to a patched Nginx/Alpine base (preferably pin its verified digest), or upgrade the Alpine packages in that stage with `apk upgrade --no-cache`. Rebuild and rerun Trivy to verify the findings are gone.
+- Keep the HIGH/CRITICAL gate enabled; do not change Trivy to return success for known findings just to make the pipeline green.
+
+**Verification status:** Both Docker images built, but the frontend Trivy scan failed. The backend Trivy scan has not run yet. npm audit warnings from `npm ci` are separate from this container OS finding.
+
+**Jenkins follow-up:** The Pipeline job checks out from Git, so commit and push the lint fixes and any Dockerfile/Jenkinsfile updates before rebuilding.
