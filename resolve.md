@@ -245,3 +245,13 @@ kubectl --context kind-jobora-dev -n jobora port-forward svc/backend 5002:5000
 Then open `http://localhost:8080`. Stop any standalone Docker frontend and backend currently publishing ports 8080 and 5002 before starting the port-forwards.
 
 **Verification:** The rendered manifests passed a client-side dry run. The image-load/apply/rollout sequence was then exercised against `kind-jobora-dev` using the `cd-verify` tag; both backend and frontend deployments reached `1/1 Ready` with zero pod restarts. Jenkins itself has not yet rerun from SCM with this updated Jenkinsfile; commit and push the changes before relying on an automatic Jenkins deployment.
+
+### Jenkins CD failed because it selected the wrong `kubectl` binary
+
+**Symptom:** Jenkins build #6 passed checks, Terraform validation, Docker builds, and both Trivy scans. Kind loaded both images, but the deploy stage failed with `/usr/local/bin/kubectl: cannot execute binary file` and exit code 126.
+
+**Cause:** Jenkins' inherited `PATH` selected the incompatible `/usr/local/bin/kubectl` instead of the native Apple Silicon Homebrew binary at `/opt/homebrew/bin/kubectl`.
+
+**Resolution:** The local Kubernetes deployment stage prepends `/opt/homebrew/bin` using Jenkins' `PATH+HOMEBREW` environment syntax, so `kind` and `kubectl` resolve to the native Homebrew tools.
+
+**Verification:** Prepended `/opt/homebrew/bin` in the shell and reran the deploy commands with build #6's images. Kind loading, manifest application, and both rollouts succeeded. Jenkins itself has not yet rerun with the updated Jenkinsfile; commit and push it before the next pipeline run.

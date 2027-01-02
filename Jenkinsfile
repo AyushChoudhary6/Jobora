@@ -38,6 +38,9 @@ pipeline {
     }
 
     stage('Deploy to local Kubernetes') {
+      environment {
+        PATH+HOMEBREW = '/opt/homebrew/bin'
+      }
       steps {
         sh '''
           set -eu
