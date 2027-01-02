@@ -228,3 +228,20 @@ The initial run also reported unused variables/parameters, an unnecessary escape
 **Verification:** The frontend image build and Trivy scan completed with 0 HIGH/CRITICAL findings. The rebuilt backend image also scanned with 0 HIGH/CRITICAL findings, and all backend JavaScript files outside `node_modules` passed `node --check`. `npm audit --omit=dev --audit-level=high` reports no HIGH or CRITICAL dependency advisories; 4 MODERATE advisories remain (`qs` and `uuid`). The full Jenkins pipeline has not yet been rerun.
 
 **Jenkins follow-up:** Commit and push the Dockerfile, Jenkinsfile, and backend dependency changes before rerunning Jenkins; Jenkins builds the checked-out repository, not uncommitted local changes.
+
+## Jenkins continuous deployment to the local Kubernetes cluster
+
+**Behavior:** After frontend/backend checks, Terraform validation, Docker builds, and both Trivy scans pass, Jenkins loads the build-number-tagged images into the local `jobora-dev` Kind cluster, applies the `k8s/` manifests, and waits up to six minutes for each rollout. The deploy commands explicitly target the `kind-jobora-dev` context. If loading, applying, or either rollout fails, the Jenkins build fails rather than reporting a successful deployment.
+
+**Kubernetes probe adjustment:** The backend pod had been restarted after its HTTP probes timed out with Kubernetes' default one-second timeout. The backend deployment now has a startup probe and five-second HTTP probe timeouts so the app can start before liveness checks begin. The frontend probes also use five-second timeouts.
+
+**Local access:** The Kubernetes Services are ClusterIP. To open the deployed app, port-forward the frontend service to port 8080 and the backend service to port 5002 in separate terminals:
+
+```bash
+kubectl --context kind-jobora-dev -n jobora port-forward svc/frontend 8080:80
+kubectl --context kind-jobora-dev -n jobora port-forward svc/backend 5002:5000
+```
+
+Then open `http://localhost:8080`. Stop any standalone Docker frontend and backend currently publishing ports 8080 and 5002 before starting the port-forwards.
+
+**Verification:** The rendered manifests passed a client-side dry run. The image-load/apply/rollout sequence was then exercised against `kind-jobora-dev` using the `cd-verify` tag; both backend and frontend deployments reached `1/1 Ready` with zero pod restarts. Jenkins itself has not yet rerun from SCM with this updated Jenkinsfile; commit and push the changes before relying on an automatic Jenkins deployment.
