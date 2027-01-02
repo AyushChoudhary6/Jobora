@@ -1,6 +1,7 @@
 pipeline {
   agent any
   options { timestamps() }
+  triggers { pollSCM('H/1 * * * *') }
 
   stages {
     stage('Frontend checks') {

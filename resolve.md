@@ -255,3 +255,9 @@ Then open `http://localhost:8080`. Stop any standalone Docker frontend and backe
 **Resolution:** Use explicit `/opt/homebrew/bin/kind` and `/opt/homebrew/bin/kubectl` paths in the deployment stage. A `PATH+HOMEBREW` declaration was rejected by this Jenkins pipeline parser as an invalid environment key.
 
 **Verification:** Reran the deploy commands with build #6's images using the explicit Homebrew paths. Kind loading, manifest application, and both rollouts succeeded. Jenkins must parse and run the corrected Jenkinsfile on the next build; commit and push the change before rerunning.
+
+## Automatic deployment on GitHub pushes
+
+The Jenkins pipeline polls its configured GitHub SCM every minute with `pollSCM('H/1 * * * *')`. This works with Jenkins bound to `127.0.0.1` and avoids exposing the local Jenkins server through a public webhook. After each detected change, the normal checks and image scans must pass before Jenkins loads the images into Kind and rolls out the Kubernetes deployments.
+
+Keep the Jenkins Homebrew service and the `jobora-dev` Kind cluster running for automatic deployments. The standalone Docker frontend/backend are not required for the Kubernetes deployment; stopping them frees ports 8080 and 5002. MongoDB and LocalStack are left running as supporting services.
