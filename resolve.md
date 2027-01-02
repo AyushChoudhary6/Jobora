@@ -261,3 +261,11 @@ Then open `http://localhost:8080`. Stop any standalone Docker frontend and backe
 The Jenkins pipeline polls its configured GitHub SCM every minute with `pollSCM('H/1 * * * *')`. This works with Jenkins bound to `127.0.0.1` and avoids exposing the local Jenkins server through a public webhook. After each detected change, the normal checks and image scans must pass before Jenkins loads the images into Kind and rolls out the Kubernetes deployments.
 
 Keep the Jenkins Homebrew service and the `jobora-dev` Kind cluster running for automatic deployments. The standalone Docker frontend/backend are not required for the Kubernetes deployment; stopping them frees ports 8080 and 5002. MongoDB and LocalStack are left running as supporting services.
+
+### Build #9 rollout timed out while the Kind control plane was unhealthy
+
+**Symptom:** Jenkins build #9 passed checks, Terraform validation, Docker builds, and Trivy scans. It loaded both images and applied the manifests, but `kubectl rollout status deployment/backend --timeout=360s` timed out while the old backend replica remained.
+
+**Cause:** This was a Kubernetes control-plane failure, not an image build or application startup failure. The build #9 frontend and backend pods reached `Running` and `Ready`, but the `kube-controller-manager` and `kube-scheduler` pods in `jobora-dev` were in `CrashLoopBackOff`. Controller-manager logs showed API/etcd request timeouts and failure to renew its leader lease, preventing it from reconciling the old ReplicaSets. Old and new app replicas remained active, so the rollout was not complete even though the new pods were ready.
+
+**Mitigation and status:** Temporarily stopped the unrelated `kubernetes-demo-cluster`, `argocd-cluster`, and `my-cluster` Kind node containers to reduce resource pressure; their containers were stopped, not deleted. Resource use dropped, and the Jobora controller-manager and scheduler later recovered (`1/1 Running`, after 34 restarts). Rerunning `kubectl rollout status` then succeeded for both backend and frontend. Build #9 remains marked failed because its original six-minute rollout wait had already timed out, but the cluster has since converged to build #9. Keep the rollout gate enabled; if this recurs, inspect control-plane health and unused local clusters rather than skipping the gate.
