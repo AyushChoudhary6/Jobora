@@ -1,3 +1,5 @@
+# syntax=docker/dockerfile:1.7
+
 #Stage 1: Development (Vite React.js App)
 
 ARG NODE_VERSION=24.14.0-alpine
@@ -15,7 +17,19 @@ COPY . .
 ARG VITE_API_BASE_URL=http://localhost:5002
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 
-RUN npm run build
+RUN --mount=type=secret,id=frontend-env,target=/app/.env.production \
+    for key in \
+      VITE_FIREBASE_API_KEY \
+      VITE_FIREBASE_AUTH_DOMAIN \
+      VITE_FIREBASE_PROJECT_ID \
+      VITE_FIREBASE_STORAGE_BUCKET \
+      VITE_FIREBASE_MESSAGING_SENDER_ID \
+      VITE_FIREBASE_APP_ID; do \
+        if ! grep -qE "^${key}=.+" /app/.env.production; then \
+          echo "Missing required frontend build variable: ${key}" >&2; \
+          exit 1; \
+        fi; \
+    done && npm run build
 
 #Stage 2: Serve static files with Node.js + `serve`
 

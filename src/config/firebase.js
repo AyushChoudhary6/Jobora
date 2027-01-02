@@ -16,11 +16,6 @@ const firebaseConfig = {
 const app = initializeApp(firebaseConfig);
 
 // Initialize Firebase Authentication
-console.log("Firebase Config:", firebaseConfig);
-console.log("API Key:", import.meta.env.VITE_FIREBASE_API_KEY);
-console.log("Auth Domain:", import.meta.env.VITE_FIREBASE_AUTH_DOMAIN);
-console.log("Project ID:", import.meta.env.VITE_FIREBASE_PROJECT_ID);
-console.log("App ID:", import.meta.env.VITE_FIREBASE_APP_ID);
 export const auth = getAuth(app);
 
 // Google Auth Provider with custom scopes

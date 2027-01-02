@@ -31,7 +31,14 @@ pipeline {
 
     stage('Build and scan images') {
       steps {
-        sh 'docker build --pull --build-arg VITE_API_BASE_URL=http://localhost:5002 -t jobora-frontend:${BUILD_NUMBER} .'
+        withCredentials([file(credentialsId: 'jobora-frontend-env-production', variable: 'FRONTEND_ENV_FILE')]) {
+          sh '''
+            DOCKER_BUILDKIT=1 docker build --pull \
+              --secret id=frontend-env,src="$FRONTEND_ENV_FILE" \
+              --build-arg VITE_API_BASE_URL=http://localhost:5002 \
+              -t jobora-frontend:${BUILD_NUMBER} .
+          '''
+        }
         sh 'docker build --pull -t jobora-backend:${BUILD_NUMBER} ./backend'
         sh 'trivy image --exit-code 1 --severity HIGH,CRITICAL jobora-frontend:${BUILD_NUMBER}'
         sh 'trivy image --exit-code 1 --severity HIGH,CRITICAL jobora-backend:${BUILD_NUMBER}'

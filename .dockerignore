@@ -27,8 +27,7 @@ reports/
 # Environment and config files (sensitive)
 # =========================================
 *.env*
-# Allow production env file if needed
-!.env.production 
+.env*
 *firebase-adminsdk*.json
 *.log
  
