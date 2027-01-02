@@ -38,26 +38,23 @@ pipeline {
     }
 
     stage('Deploy to local Kubernetes') {
-      environment {
-        PATH+HOMEBREW = '/opt/homebrew/bin'
-      }
       steps {
         sh '''
           set -eu
-          kind load docker-image \
+          /opt/homebrew/bin/kind load docker-image \
             jobora-frontend:${BUILD_NUMBER} \
             jobora-backend:${BUILD_NUMBER} \
             --name jobora-dev
 
-          kubectl kustomize k8s \
+          /opt/homebrew/bin/kubectl kustomize k8s \
             | sed \
               -e "s|jobora-frontend:dev|jobora-frontend:${BUILD_NUMBER}|g" \
               -e "s|jobora-backend:dev|jobora-backend:${BUILD_NUMBER}|g" \
-            | kubectl --context=kind-jobora-dev apply -f -
+            | /opt/homebrew/bin/kubectl --context=kind-jobora-dev apply -f -
 
-          kubectl --context=kind-jobora-dev rollout status deployment/backend \
+          /opt/homebrew/bin/kubectl --context=kind-jobora-dev rollout status deployment/backend \
             --namespace=jobora --timeout=360s
-          kubectl --context=kind-jobora-dev rollout status deployment/frontend \
+          /opt/homebrew/bin/kubectl --context=kind-jobora-dev rollout status deployment/frontend \
             --namespace=jobora --timeout=360s
         '''
       }

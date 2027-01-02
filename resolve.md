@@ -252,6 +252,6 @@ Then open `http://localhost:8080`. Stop any standalone Docker frontend and backe
 
 **Cause:** Jenkins' inherited `PATH` selected the incompatible `/usr/local/bin/kubectl` instead of the native Apple Silicon Homebrew binary at `/opt/homebrew/bin/kubectl`.
 
-**Resolution:** The local Kubernetes deployment stage prepends `/opt/homebrew/bin` using Jenkins' `PATH+HOMEBREW` environment syntax, so `kind` and `kubectl` resolve to the native Homebrew tools.
+**Resolution:** Use explicit `/opt/homebrew/bin/kind` and `/opt/homebrew/bin/kubectl` paths in the deployment stage. A `PATH+HOMEBREW` declaration was rejected by this Jenkins pipeline parser as an invalid environment key.
 
-**Verification:** Prepended `/opt/homebrew/bin` in the shell and reran the deploy commands with build #6's images. Kind loading, manifest application, and both rollouts succeeded. Jenkins itself has not yet rerun with the updated Jenkinsfile; commit and push it before the next pipeline run.
+**Verification:** Reran the deploy commands with build #6's images using the explicit Homebrew paths. Kind loading, manifest application, and both rollouts succeeded. Jenkins must parse and run the corrected Jenkinsfile on the next build; commit and push the change before rerunning.
