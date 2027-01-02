@@ -210,6 +210,21 @@ The initial run also reported unused variables/parameters, an unnecessary escape
 - If the refreshed Nginx base still contains the vulnerable BusyBox version, update the production image to a patched Nginx/Alpine base (preferably pin its verified digest), or upgrade the Alpine packages in that stage with `apk upgrade --no-cache`. Rebuild and rerun Trivy to verify the findings are gone.
 - Keep the HIGH/CRITICAL gate enabled; do not change Trivy to return success for known findings just to make the pipeline green.
 
-**Verification status:** Both Docker images built, but the frontend Trivy scan failed. The backend Trivy scan has not run yet. npm audit warnings from `npm ci` are separate from this container OS finding.
+**Initial verification:** Both Docker images built, but the frontend Trivy scan failed, so the backend scan had not run at that point. npm audit warnings from `npm ci` are separate from this container OS finding.
 
 **Jenkins follow-up:** The Pipeline job checks out from Git, so commit and push the lint fixes and any Dockerfile/Jenkinsfile updates before rebuilding.
+
+### Jenkins rerun blocked by Trivy findings in the backend image
+
+**Symptom:** After the frontend image scan was cleared, the backend scan failed with 39 HIGH/CRITICAL findings: Alpine package findings and vulnerable Node packages. Most Node findings came from the npm CLI bundled in the Node base image; the remainder came from the MongoDB driver used by Mongoose.
+
+**Resolution:**
+
+- Refresh both base images with `docker build --pull` in the Jenkins pipeline and upgrade Alpine packages in each production image with `apk upgrade --no-cache`.
+- The backend runtime only runs `node server.js`, so remove the globally bundled npm CLI after installing application dependencies. This removes unused npm packages from the runtime image without affecting `npm ci` during the build.
+- Upgrade Mongoose from 8 to 9.14.2, which uses MongoDB Node.js driver 7.10.1 and includes the fixes for the reported driver vulnerabilities. Mongoose 9 requires Node.js 20.19 or newer; the backend image uses Node 22. The backend code uses promise-based Mongoose operations, rather than removed callback APIs.
+- Keep Trivy's HIGH/CRITICAL failure gate enabled. Do not use `npm audit fix --force`; it proposes an incompatible ImageKit downgrade for a separate moderate-severity `uuid` advisory.
+
+**Verification:** The frontend image build and Trivy scan completed with 0 HIGH/CRITICAL findings. The rebuilt backend image also scanned with 0 HIGH/CRITICAL findings, and all backend JavaScript files outside `node_modules` passed `node --check`. `npm audit --omit=dev --audit-level=high` reports no HIGH or CRITICAL dependency advisories; 4 MODERATE advisories remain (`qs` and `uuid`). The full Jenkins pipeline has not yet been rerun.
+
+**Jenkins follow-up:** Commit and push the Dockerfile, Jenkinsfile, and backend dependency changes before rerunning Jenkins; Jenkins builds the checked-out repository, not uncommitted local changes.

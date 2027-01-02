@@ -30,8 +30,8 @@ pipeline {
 
     stage('Build and scan images') {
       steps {
-        sh 'docker build --build-arg VITE_API_BASE_URL=http://localhost:5002 -t jobora-frontend:ci .'
-        sh 'docker build -t jobora-backend:ci ./backend'
+        sh 'docker build --pull --build-arg VITE_API_BASE_URL=http://localhost:5002 -t jobora-frontend:ci .'
+        sh 'docker build --pull -t jobora-backend:ci ./backend'
         sh 'trivy image --exit-code 1 --severity HIGH,CRITICAL jobora-frontend:ci'
         sh 'trivy image --exit-code 1 --severity HIGH,CRITICAL jobora-backend:ci'
       }
